@@ -134,9 +134,11 @@ jobs:
         shell: bash
         run: |
           sed -i '/dpiAware/d' res/manifest.xml
+          # The installer expects "<app name>.exe" (service, shortcuts, uninstall entry).
+          mv ./rustdesk/rustdesk.exe "./rustdesk/${{ inputs.app_name }}.exe"
           pushd ./libs/portable
           pip3 install -r requirements.txt
-          python3 ./generate.py -f ../../rustdesk/ -o . -e ../../rustdesk/rustdesk.exe
+          python3 ./generate.py -f ../../rustdesk/ -o . -e "../../rustdesk/${{ inputs.app_name }}.exe"
           popd
           mkdir -p ./output
           name=$(echo "${{ inputs.app_name }}" | tr -cs 'A-Za-z0-9._-' '-' | sed 's/-*$//')
