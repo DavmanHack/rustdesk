@@ -46,6 +46,20 @@ def apply_config(server, key, app_name):
              lambda _: f'pub const RS_PUB_KEY: &str = "{rust_str(key)}";')
     sub_file(cfg, r'APP_NAME: RwLock<String> = RwLock::new\("RustDesk"\.to_owned\(\)\)',
              lambda _: f'APP_NAME: RwLock<String> = RwLock::new("{rust_str(app_name)}".to_owned())')
+    # The server is built in, so the "custom-rendezvous-server" option stays empty and the
+    # app would otherwise think it uses the public RustDesk server ("setup your own server" tip).
+    sub_file("src/common.rs",
+             r'pub fn using_public_server\(\) -> bool \{\n[^}]*\}',
+             lambda _: 'pub fn using_public_server() -> bool {\n    false\n}')
+
+
+def apply_app_name_texts(app_name):
+    # Texts shown in the UI that do not go through translate().
+    sub_file("flutter/lib/desktop/widgets/tabbar_widget.dart",
+             r'child: const Text\(\n(\s*)"RustDesk",',
+             lambda m: f'child: const Text(\n{m.group(1)}"{app_name}",')
+    sub_file("src/auth_2fa.rs", r'const ISSUER: &str = "RustDesk";',
+             lambda _: f'const ISSUER: &str = "{rust_str(app_name)}";')
 
 
 def apply_exe_info(app_name, company):
@@ -118,6 +132,7 @@ def main():
         sys.exit(f"Invalid APP_NAME '{app_name}': use only letters, numbers, hyphens and underscores")
     apply_config(server, key, app_name)
     apply_exe_info(app_name, company)
+    apply_app_name_texts(app_name)
     apply_icons()
     print(f"Branding applied: app name '{app_name}'")
 
