@@ -8,6 +8,7 @@ Environment variables:
   COMPANY     Company name shown in the exe properties. Optional.
   WEBSITE_URL "Website" link in the About page. Optional, https only.
   PRIVACY_URL "Privacy Statement" link in the About page. Optional, https only.
+  ANDROID_PACKAGE  Android applicationId (e.g. pe.perusoftware.remote). Only for Android builds.
 
 Files:
   branding/logo.png       Square logo (ideally 1024x1024, transparent). Optional.
@@ -89,6 +90,49 @@ def apply_exe_info(app_name, company):
                      lambda _: f'\nLegalCopyright = "{company}"\nCompanyName = "{company}"')
 
 
+def apply_android(app_name, package_id):
+    # Only the applicationId changes; the Kotlin classes keep the com.carriez.flutter_hbb
+    # namespace, so the JNI bindings and component names stay valid.
+    sub_file("flutter/android/app/build.gradle", r'applicationId "com\.carriez\.flutter_hbb"',
+             lambda _: f'applicationId "{package_id}"')
+    manifest = "flutter/android/app/src/main/AndroidManifest.xml"
+    sub_file(manifest, r'android:label="RustDesk"', lambda _: f'android:label="{app_name}"')
+    sub_file(manifest, r'android:label="RustDesk Input"', lambda _: f'android:label="{app_name} Input"')
+    sub_file("flutter/android/app/src/main/res/values/strings.xml", "RustDesk", lambda _: app_name, count=0)
+    service = "flutter/android/app/src/main/kotlin/com/carriez/flutter_hbb/MainService.kt"
+    sub_file(service, r'const val DEFAULT_NOTIFY_TITLE = "RustDesk"',
+             lambda _: f'const val DEFAULT_NOTIFY_TITLE = "{app_name}"')
+    sub_file(service, r'val channelName = "RustDesk Service"', lambda _: f'val channelName = "{app_name} Service"')
+    sub_file(service, r'description = "RustDesk Service Channel"',
+             lambda _: f'description = "{app_name} Service Channel"')
+
+    logo = path("branding", "logo.png")
+    if not os.path.exists(logo):
+        return
+    from PIL import Image
+
+    img = Image.open(logo).convert("RGBA")
+    side = max(img.size)
+    square = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+    square.paste(img, ((side - img.width) // 2, (side - img.height) // 2))
+    res = "flutter/android/app/src/main/res"
+    for density, size in (("mdpi", 48), ("hdpi", 72), ("xhdpi", 96), ("xxhdpi", 144), ("xxxhdpi", 192)):
+        legacy = Image.new("RGBA", (size, size), (255, 255, 255, 255))
+        inner = round(size * 0.84)
+        legacy.alpha_composite(square.resize((inner, inner), Image.LANCZOS),
+                               ((size - inner) // 2, (size - inner) // 2))
+        legacy.save(path(res, f"mipmap-{density}", "ic_launcher.png"))
+        legacy.save(path(res, f"mipmap-{density}", "ic_launcher_round.png"))
+        # Adaptive icon foreground: 108dp canvas, the logo kept inside the 66dp safe zone.
+        fg_size = size * 108 // 48
+        inner = fg_size * 60 // 108
+        fg = Image.new("RGBA", (fg_size, fg_size), (0, 0, 0, 0))
+        fg.alpha_composite(square.resize((inner, inner), Image.LANCZOS),
+                           ((fg_size - inner) // 2, (fg_size - inner) // 2))
+        fg.save(path(res, f"mipmap-{density}", "ic_launcher_foreground.png"))
+    print("Android icons replaced")
+
+
 def apply_icons():
     logo = path("branding", "logo.png")
     if not os.path.exists(logo):
@@ -139,6 +183,9 @@ def main():
     company = os.environ.get("COMPANY", "").strip()
     website_url = os.environ.get("WEBSITE_URL", "").strip()
     privacy_url = os.environ.get("PRIVACY_URL", "").strip()
+    android_package = os.environ.get("ANDROID_PACKAGE", "").strip()
+    if android_package and not re.fullmatch(r"[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+", android_package):
+        sys.exit(f"Invalid ANDROID_PACKAGE '{android_package}'")
     if not server or not key:
         sys.exit("RS_SERVER and RS_KEY are required")
     for url in (website_url, privacy_url):
@@ -152,6 +199,8 @@ def main():
     apply_app_name_texts(app_name)
     apply_about_links(website_url, privacy_url)
     apply_icons()
+    if android_package:
+        apply_android(app_name, android_package)
     print(f"Branding applied: app name '{app_name}'")
 
 
