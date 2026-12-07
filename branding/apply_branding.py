@@ -113,6 +113,9 @@ def main():
     company = os.environ.get("COMPANY", "").strip()
     if not server or not key:
         sys.exit("RS_SERVER and RS_KEY are required")
+    # Same rule the installer enforces (validate_install_app_name in src/platform/mod.rs).
+    if not re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9_-]*", app_name):
+        sys.exit(f"Invalid APP_NAME '{app_name}': use only letters, numbers, hyphens and underscores")
     apply_config(server, key, app_name)
     apply_exe_info(app_name, company)
     apply_icons()
