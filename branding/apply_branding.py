@@ -6,6 +6,8 @@ Environment variables:
   RS_KEY      Public key of the server (id_ed25519.pub). Required.
   APP_NAME    Application name. Optional, defaults to "RustDesk".
   COMPANY     Company name shown in the exe properties. Optional.
+  WEBSITE_URL "Website" link in the About page. Optional, https only.
+  PRIVACY_URL "Privacy Statement" link in the About page. Optional, https only.
 
 Files:
   branding/logo.png       Square logo (ideally 1024x1024, transparent). Optional.
@@ -60,6 +62,16 @@ def apply_app_name_texts(app_name):
              lambda m: f'child: const Text(\n{m.group(1)}"{app_name}",')
     sub_file("src/auth_2fa.rs", r'const ISSUER: &str = "RustDesk";',
              lambda _: f'const ISSUER: &str = "{rust_str(app_name)}";')
+
+
+def apply_about_links(website_url, privacy_url):
+    page = "flutter/lib/desktop/pages/desktop_setting_page.dart"
+    if privacy_url:
+        sub_file(page, r"launchUrlString\('https://rustdesk\.com/privacy\.html'\)",
+                 lambda _: f"launchUrlString('{privacy_url}')")
+    if website_url:
+        sub_file(page, r"launchUrlString\('https://rustdesk\.com'\)",
+                 lambda _: f"launchUrlString('{website_url}')")
 
 
 def apply_exe_info(app_name, company):
@@ -125,14 +137,20 @@ def main():
     key = os.environ.get("RS_KEY", "").strip()
     app_name = os.environ.get("APP_NAME", "").strip() or "RustDesk"
     company = os.environ.get("COMPANY", "").strip()
+    website_url = os.environ.get("WEBSITE_URL", "").strip()
+    privacy_url = os.environ.get("PRIVACY_URL", "").strip()
     if not server or not key:
         sys.exit("RS_SERVER and RS_KEY are required")
+    for url in (website_url, privacy_url):
+        if url and not re.fullmatch(r"https://[A-Za-z0-9._~:/?#@!$&()*+,;=%-]+", url):
+            sys.exit(f"Invalid URL '{url}': must start with https:// and contain no quotes or spaces")
     # Same rule the installer enforces (validate_install_app_name in src/platform/mod.rs).
     if not re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9_-]*", app_name):
         sys.exit(f"Invalid APP_NAME '{app_name}': use only letters, numbers, hyphens and underscores")
     apply_config(server, key, app_name)
     apply_exe_info(app_name, company)
     apply_app_name_texts(app_name)
+    apply_about_links(website_url, privacy_url)
     apply_icons()
     print(f"Branding applied: app name '{app_name}'")
 

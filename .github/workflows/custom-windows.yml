@@ -11,6 +11,14 @@ on:
         description: "Company name (exe properties)"
         type: string
         default: ""
+      website_url:
+        description: "Website URL for the About page (empty keeps rustdesk.com)"
+        type: string
+        default: ""
+      privacy_url:
+        description: "Privacy statement URL for the About page (empty keeps rustdesk.com)"
+        type: string
+        default: ""
 
 env:
   SCITER_RUST_VERSION: "1.75"
@@ -45,6 +53,8 @@ jobs:
           RS_KEY: ${{ secrets.RS_KEY }}
           APP_NAME: ${{ inputs.app_name }}
           COMPANY: ${{ inputs.company }}
+          WEBSITE_URL: ${{ inputs.website_url }}
+          PRIVACY_URL: ${{ inputs.privacy_url }}
         run: |
           pip3 install pillow
           python3 branding/apply_branding.py
