@@ -55,6 +55,12 @@ def apply_exe_info(app_name, company):
     if company:
         sub_file(rc, r'VALUE "CompanyName", "[^"]*"', lambda _: f'VALUE "CompanyName", "{company}"')
         sub_file(rc, r'VALUE "LegalCopyright", "[^"]*"', lambda _: f'VALUE "LegalCopyright", "{company}"')
+    for toml in ("Cargo.toml", "libs/portable/Cargo.toml"):
+        sub_file(toml, r'\nProductName = "[^"]*"', lambda _: f'\nProductName = "{app_name}"')
+        sub_file(toml, r'\nFileDescription = "[^"]*"', lambda _: f'\nFileDescription = "{app_name}"')
+        if company:
+            sub_file(toml, r'\nLegalCopyright = "[^"]*"',
+                     lambda _: f'\nLegalCopyright = "{company}"\nCompanyName = "{company}"')
 
 
 def apply_icons():
