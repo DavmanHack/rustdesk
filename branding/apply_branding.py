@@ -9,7 +9,8 @@ Environment variables:
 
 Files:
   branding/logo.png       Square logo (ideally 1024x1024, transparent). Optional.
-  branding/logo_wide.png  Wide logo for the main window header (max 300x60). Optional.
+  branding/logo_wide.png       Wide logo for the main window header (max 300x60). Optional.
+  branding/logo_wide_dark.png  Same logo for the dark theme. Optional.
 """
 import os
 import re
@@ -86,12 +87,17 @@ def apply_icons():
     ico("flutter/windows/runner/resources/app_icon.ico")
     print("Icons replaced")
 
-    wide = path("branding", "logo_wide.png")
-    if os.path.exists(wide):
-        w = Image.open(wide).convert("RGBA")
+    def header_logo(src, *targets):
+        if not os.path.exists(path("branding", src)):
+            return
+        w = Image.open(path("branding", src)).convert("RGBA")
         w.thumbnail((600, 120), Image.LANCZOS)
-        w.save(path("flutter/assets/logo.png"))
-        print("Header logo added")
+        for t in targets:
+            w.save(path("flutter/assets", t))
+        print(f"Header logo added: {', '.join(targets)}")
+
+    header_logo("logo_wide.png", "logo.png", "logo_light.png")
+    header_logo("logo_wide_dark.png", "logo_dark.png")
 
 
 def main():
