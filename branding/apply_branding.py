@@ -49,6 +49,9 @@ def apply_config(server, key, app_name):
              lambda _: f'pub const RS_PUB_KEY: &str = "{rust_str(key)}";')
     sub_file(cfg, r'APP_NAME: RwLock<String> = RwLock::new\("RustDesk"\.to_owned\(\)\)',
              lambda _: f'APP_NAME: RwLock<String> = RwLock::new("{rust_str(app_name)}".to_owned())')
+    # Desktop defaults to 1:1 ("original"), which crops large remote screens; fit them instead.
+    sub_file(cfg, r'keys::OPTION_VIEW_STYLE => self\.get_string\(key, "original", vec!\["adaptive"\]\)',
+             lambda _: 'keys::OPTION_VIEW_STYLE => self.get_string(key, "adaptive", vec!["original"])')
     # The server is built in, so the "custom-rendezvous-server" option stays empty and the
     # app would otherwise think it uses the public RustDesk server ("setup your own server" tip).
     sub_file("src/common.rs",
