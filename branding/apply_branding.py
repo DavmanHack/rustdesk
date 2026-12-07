@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""Apply custom branding before building.
+
+Environment variables:
+  RS_SERVER   ID/relay server (host or IP). Required.
+  RS_KEY      Public key of the server (id_ed25519.pub). Required.
+  APP_NAME    Application name. Optional, defaults to "RustDesk".
+  COMPANY     Company name shown in the exe properties. Optional.
+
+Files:
+  branding/logo.png       Square logo (ideally 1024x1024, transparent). Optional.
+  branding/logo_wide.png  Wide logo for the main window header (max 300x60). Optional.
+"""
+import os
+import re
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def path(*parts):
+    return os.path.join(ROOT, *parts)
+
+
+def sub_file(rel, pattern, repl, count=1):
+    p = path(rel)
+    with open(p, encoding="utf-8") as f:
+        text = f.read()
+    new, n = re.subn(pattern, repl, text, count=count)
+    if n == 0:
+        sys.exit(f"Pattern not found in {rel}: {pattern}")
+    with open(p, "w", encoding="utf-8", newline="") as f:
+        f.write(new)
+
+
+def rust_str(s):
+    return s.replace("\\", "\\\\").replace('"', '\\"')
+
+
+def apply_config(server, key, app_name):
+    cfg = "libs/hbb_common/src/config.rs"
+    sub_file(cfg, r'pub const RENDEZVOUS_SERVERS: &\[&str\] = &\[[^\]]*\];',
+             lambda _: f'pub const RENDEZVOUS_SERVERS: &[&str] = &["{rust_str(server)}"];')
+    sub_file(cfg, r'pub const RS_PUB_KEY: &str = "[^"]*";',
+             lambda _: f'pub const RS_PUB_KEY: &str = "{rust_str(key)}";')
+    sub_file(cfg, r'APP_NAME: RwLock<String> = RwLock::new\("RustDesk"\.to_owned\(\)\)',
+             lambda _: f'APP_NAME: RwLock<String> = RwLock::new("{rust_str(app_name)}".to_owned())')
+
+
+def apply_exe_info(app_name, company):
+    rc = "flutter/windows/runner/Runner.rc"
+    sub_file(rc, r'VALUE "ProductName", "[^"]*"', lambda _: f'VALUE "ProductName", "{app_name}"')
+    sub_file(rc, r'VALUE "FileDescription", "[^"]*"', lambda _: f'VALUE "FileDescription", "{app_name}"')
+    if company:
+        sub_file(rc, r'VALUE "CompanyName", "[^"]*"', lambda _: f'VALUE "CompanyName", "{company}"')
+        sub_file(rc, r'VALUE "LegalCopyright", "[^"]*"', lambda _: f'VALUE "LegalCopyright", "{company}"')
+
+
+def apply_icons():
+    logo = path("branding", "logo.png")
+    if not os.path.exists(logo):
+        print("branding/logo.png not found, keeping default icons")
+        return
+    from PIL import Image
+
+    img = Image.open(logo).convert("RGBA")
+    side = max(img.size)
+    square = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+    square.paste(img, ((side - img.width) // 2, (side - img.height) // 2))
+
+    def png(rel, size):
+        square.resize((size, size), Image.LANCZOS).save(path(rel))
+
+    def ico(rel):
+        square.save(path(rel), sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+
+    png("res/icon.png", 1024)
+    png("res/mac-icon.png", 1024)
+    png("res/32x32.png", 32)
+    png("res/64x64.png", 64)
+    png("res/128x128.png", 128)
+    png("res/128x128@2x.png", 256)
+    png("flutter/assets/icon.png", 256)
+    ico("res/icon.ico")
+    ico("res/tray-icon.ico")
+    ico("flutter/windows/runner/resources/app_icon.ico")
+    print("Icons replaced")
+
+    wide = path("branding", "logo_wide.png")
+    if os.path.exists(wide):
+        w = Image.open(wide).convert("RGBA")
+        w.thumbnail((600, 120), Image.LANCZOS)
+        w.save(path("flutter/assets/logo.png"))
+        print("Header logo added")
+
+
+def main():
+    server = os.environ.get("RS_SERVER", "").strip()
+    key = os.environ.get("RS_KEY", "").strip()
+    app_name = os.environ.get("APP_NAME", "").strip() or "RustDesk"
+    company = os.environ.get("COMPANY", "").strip()
+    if not server or not key:
+        sys.exit("RS_SERVER and RS_KEY are required")
+    apply_config(server, key, app_name)
+    apply_exe_info(app_name, company)
+    apply_icons()
+    print(f"Branding applied: app name '{app_name}'")
+
+
+if __name__ == "__main__":
+    main()
