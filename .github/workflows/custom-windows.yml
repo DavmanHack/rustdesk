@@ -19,6 +19,10 @@ on:
         description: "Privacy statement URL for the About page (empty keeps rustdesk.com)"
         type: string
         default: ""
+      api_server:
+        description: "API server for login and address book (empty uses http://<server>:21114)"
+        type: string
+        default: ""
 
 env:
   SCITER_RUST_VERSION: "1.75"
@@ -51,6 +55,7 @@ jobs:
         env:
           RS_SERVER: ${{ secrets.RS_SERVER }}
           RS_KEY: ${{ secrets.RS_KEY }}
+          RS_API: ${{ inputs.api_server }}
           APP_NAME: ${{ inputs.app_name }}
           COMPANY: ${{ inputs.company }}
           WEBSITE_URL: ${{ inputs.website_url }}
