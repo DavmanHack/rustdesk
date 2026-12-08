@@ -73,8 +73,15 @@ def apply_app_name_texts(app_name):
              lambda _: f'const ISSUER: &str = "{rust_str(app_name)}";')
 
 
-def apply_about_links(website_url, privacy_url):
+def dart_str(s):
+    return s.replace("\\", "\\\\").replace("'", "\\'").replace("$", "\\$")
+
+
+def apply_about_links(website_url, privacy_url, company):
     page = "flutter/lib/desktop/pages/desktop_setting_page.dart"
+    if company:
+        sub_file(page, r"\} Purslane Tech Pte\. Ltd\.\\n",
+                 lambda _: f"}} {dart_str(company)}\\n")
     if privacy_url:
         sub_file(page, r"launchUrlString\('https://rustdesk\.com/privacy\.html'\)",
                  lambda _: f"launchUrlString('{privacy_url}')")
@@ -224,7 +231,7 @@ def main():
     apply_config(server, key, api, app_name)
     apply_exe_info(app_name, company)
     apply_app_name_texts(app_name)
-    apply_about_links(website_url, privacy_url)
+    apply_about_links(website_url, privacy_url, company)
     apply_icons()
     if android_package:
         apply_android(android_label, android_package)
