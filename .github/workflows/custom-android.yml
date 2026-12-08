@@ -11,6 +11,10 @@ on:
         description: "Android applicationId (e.g. pe.perusoftware.remote)"
         type: string
         default: ""
+      android_label:
+        description: "Name under the launcher icon, spaces allowed (empty uses app_name)"
+        type: string
+        default: ""
       website_url:
         description: "Website URL for the About page (empty keeps rustdesk.com)"
         type: string
@@ -85,6 +89,7 @@ jobs:
           RS_API: ${{ inputs.api_server }}
           APP_NAME: ${{ inputs.app_name }}
           ANDROID_PACKAGE: ${{ inputs.android_package }}
+          ANDROID_LABEL: ${{ inputs.android_label }}
           WEBSITE_URL: ${{ inputs.website_url }}
           PRIVACY_URL: ${{ inputs.privacy_url }}
         run: |

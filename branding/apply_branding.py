@@ -10,6 +10,7 @@ Environment variables:
   WEBSITE_URL "Website" link in the About page. Optional, https only.
   PRIVACY_URL "Privacy Statement" link in the About page. Optional, https only.
   ANDROID_PACKAGE  Android applicationId (e.g. pe.perusoftware.remote). Only for Android builds.
+  ANDROID_LABEL    Name under the launcher icon, spaces allowed. Optional, defaults to APP_NAME.
 
 Files:
   branding/logo.png       Square logo (ideally 1024x1024, transparent). Optional.
@@ -98,6 +99,7 @@ def apply_exe_info(app_name, company):
 
 
 def apply_android(app_name, package_id):
+    # app_name here is the Android label: the launcher only shows it, so spaces are fine.
     # Only the applicationId changes; the Kotlin classes keep the com.carriez.flutter_hbb
     # namespace, so the JNI bindings and component names stay valid.
     sub_file("flutter/android/app/build.gradle", r'applicationId "com\.carriez\.flutter_hbb"',
@@ -116,7 +118,7 @@ def apply_android(app_name, package_id):
     logo = path("branding", "logo.png")
     if not os.path.exists(logo):
         return
-    from PIL import Image
+    from PIL import Image, ImageDraw
 
     img = Image.open(logo).convert("RGBA")
     side = max(img.size)
@@ -137,6 +139,17 @@ def apply_android(app_name, package_id):
         fg.alpha_composite(square.resize((inner, inner), Image.LANCZOS),
                            ((fg_size - inner) // 2, (fg_size - inner) // 2))
         fg.save(path(res, f"mipmap-{density}", "ic_launcher_foreground.png"))
+    # Floating window shown at the screen edge while sharing: white circle with the logo,
+    # same layout as the original vector. nodpi keeps it sharp; the view scales it down.
+    size = 640
+    bubble = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    ImageDraw.Draw(bubble).ellipse((0, 0, size - 1, size - 1), fill=(255, 255, 255, 255))
+    inner = size * 62 // 100
+    bubble.alpha_composite(square.resize((inner, inner), Image.LANCZOS),
+                           ((size - inner) // 2, (size - inner) // 2))
+    os.remove(path(res, "drawable", "floating_window.xml"))
+    os.makedirs(path(res, "drawable-nodpi"), exist_ok=True)
+    bubble.save(path(res, "drawable-nodpi", "floating_window.png"))
     print("Android icons replaced")
 
 
@@ -193,6 +206,9 @@ def main():
     website_url = os.environ.get("WEBSITE_URL", "").strip()
     privacy_url = os.environ.get("PRIVACY_URL", "").strip()
     android_package = os.environ.get("ANDROID_PACKAGE", "").strip()
+    android_label = os.environ.get("ANDROID_LABEL", "").strip() or app_name
+    if not re.fullmatch(r"[A-Za-z0-9 _.-]+", android_label):
+        sys.exit(f"Invalid ANDROID_LABEL '{android_label}': use letters, numbers, spaces, '.', '-' and '_'")
     if android_package and not re.fullmatch(r"[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+", android_package):
         sys.exit(f"Invalid ANDROID_PACKAGE '{android_package}'")
     if not server or not key:
@@ -211,7 +227,7 @@ def main():
     apply_about_links(website_url, privacy_url)
     apply_icons()
     if android_package:
-        apply_android(app_name, android_package)
+        apply_android(android_label, android_package)
     print(f"Branding applied: app name '{app_name}'")
 
 
