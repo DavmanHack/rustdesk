@@ -4,6 +4,7 @@
 Environment variables:
   RS_SERVER   ID/relay server (host or IP). Required.
   RS_KEY      Public key of the server (id_ed25519.pub). Required.
+  RS_API      API server for login and address book. Optional, defaults to http://<RS_SERVER>:21114.
   APP_NAME    Application name. Optional, defaults to "RustDesk".
   COMPANY     Company name shown in the exe properties. Optional.
   WEBSITE_URL "Website" link in the About page. Optional, https only.
@@ -41,7 +42,7 @@ def rust_str(s):
     return s.replace("\\", "\\\\").replace('"', '\\"')
 
 
-def apply_config(server, key, app_name):
+def apply_config(server, key, api, app_name):
     cfg = "libs/hbb_common/src/config.rs"
     sub_file(cfg, r'pub const RENDEZVOUS_SERVERS: &\[&str\] = &\[[^\]]*\];',
              lambda _: f'pub const RENDEZVOUS_SERVERS: &[&str] = &["{rust_str(server)}"];')
@@ -57,6 +58,9 @@ def apply_config(server, key, app_name):
     sub_file("src/common.rs",
              r'pub fn using_public_server\(\) -> bool \{\n[^}]*\}',
              lambda _: 'pub fn using_public_server() -> bool {\n    false\n}')
+    # Without an "api-server" option the client falls back to the public admin.rustdesk.com.
+    sub_file("src/common.rs", r'"https://admin\.rustdesk\.com"\.to_owned\(\)\n\}',
+             lambda _: f'"{rust_str(api)}".to_owned()\n}}')
 
 
 def apply_app_name_texts(app_name):
@@ -182,6 +186,8 @@ def apply_icons():
 def main():
     server = os.environ.get("RS_SERVER", "").strip()
     key = os.environ.get("RS_KEY", "").strip()
+    api_host = re.sub(r":\d+$", "", server)
+    api = os.environ.get("RS_API", "").strip() or f"http://{api_host}:21114"
     app_name = os.environ.get("APP_NAME", "").strip() or "RustDesk"
     company = os.environ.get("COMPANY", "").strip()
     website_url = os.environ.get("WEBSITE_URL", "").strip()
@@ -191,13 +197,15 @@ def main():
         sys.exit(f"Invalid ANDROID_PACKAGE '{android_package}'")
     if not server or not key:
         sys.exit("RS_SERVER and RS_KEY are required")
+    if not re.fullmatch(r"https?://[A-Za-z0-9.:\[\]_-]+", api):
+        sys.exit(f"Invalid RS_API '{api}': use http(s)://host[:port]")
     for url in (website_url, privacy_url):
         if url and not re.fullmatch(r"https://[A-Za-z0-9._~:/?#@!$&()*+,;=%-]+", url):
             sys.exit(f"Invalid URL '{url}': must start with https:// and contain no quotes or spaces")
     # Same rule the installer enforces (validate_install_app_name in src/platform/mod.rs).
     if not re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9_-]*", app_name):
         sys.exit(f"Invalid APP_NAME '{app_name}': use only letters, numbers, hyphens and underscores")
-    apply_config(server, key, app_name)
+    apply_config(server, key, api, app_name)
     apply_exe_info(app_name, company)
     apply_app_name_texts(app_name)
     apply_about_links(website_url, privacy_url)
